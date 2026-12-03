@@ -1,102 +1,626 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZOROLIGHT MASTER</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZOROLIGHT MASTER + SHOW STUDIO</title>
 <style>
-body{margin:0;background:#101629;color:white;font-family:Arial;padding:25px}
-main{max-width:650px;margin:auto;background:#1b2740;padding:25px;border-radius:20px}
-h1{color:#91a5ff}
-input,button{padding:14px;border-radius:10px;border:0;font-size:16px}
-input[type=text]{width:90%;background:#0c1427;color:white}
-input[type=color]{width:100%;height:110px;cursor:pointer}
-button{cursor:pointer;background:#8297ff;color:#101629;font-weight:bold;margin-top:12px}
-.black{background:#ff6378}
-#status{margin:18px 0;color:#60e6ae}
+:root{--bg:#0b1020;--panel:#151f36;--panel2:#0e172b;--line:#2a3856;--text:#f5f7ff;--muted:#aab7d2;--blue:#8297ff;--green:#60e6ae;--red:#ff6378}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:18px}
+main{max-width:1100px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:8px 0;color:#aab8ff}
+h2,h3{margin:8px 0 14px}
+.sub,.muted{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.tab,button{border:0;border-radius:10px;padding:12px 15px;background:var(--blue);color:#101629;font-weight:bold;cursor:pointer}
+.tab{background:#202d49;color:#dce3ff}
+.tab.active{background:var(--blue);color:#101629}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:7px;margin:8px 0}
+input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:white;font-size:15px}
+input[type=color]{height:48px;padding:4px}
+input[type=range]{padding:0;accent-color:var(--blue)}
+button.secondary{background:#293957;color:#eaf0ff}
+button.danger{background:var(--red);color:#210910}
+button.green{background:var(--green);color:#082318}
+.status{color:var(--green);font-weight:bold}
+.device{padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.device button{width:100%;margin-top:8px}
+.hide{display:none!important}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{flex:1;min-width:120px}
+.cue-list{display:flex;flex-direction:column;gap:8px}
+.cue{display:grid;grid-template-columns:42px minmax(100px,1fr) 90px 105px 105px 70px;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px}
+.cue.selected{outline:2px solid var(--blue)}
+.swatch{height:34px;border-radius:7px;border:1px solid #ffffff55}
+.cue button{padding:8px}
+.timeline{overflow-x:auto;padding-bottom:8px}
+.ruler,.track{display:flex;min-width:650px;gap:3px}
+.ruler span{flex:1;color:var(--muted);font-size:11px}
+.track{height:48px;background:#0b1426;border-radius:8px;padding:4px}
+.block{min-width:35px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:white;font-size:10px;overflow:hidden;border:1px solid #ffffff55}
+.preview{height:100px;border-radius:12px;background:#000;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold}
+.small{font-size:12px;color:var(--muted)}
+@media(max-width:650px){
+ body{padding:10px}
+ .cue{grid-template-columns:32px 1fr 72px 75px}
+ .cue .effectCell,.cue .removeCell{grid-column:auto}
+ .cue .effectCell select{font-size:12px;padding:8px}
+ .cue .removeCell button{padding:8px}
+ .panel{padding:13px}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>ZOROLIGHT MASTER</h1>
-<p>Internet Colour Broadcasting Controller</p>
+<div class="top">
+ <div>
+  <h1>ZOROLIGHT</h1>
+  <div class="sub">COLOUR CONTROL • DEVICE MANAGER • SHOW STUDIO</div>
+ </div>
+ <div id="connection" class="status">DISCONNECTED</div>
+</div>
 
-<label>Room Code</label><br><br>
-<input id="room" value="ZORO-01">
-<br><br>
-<button onclick="connect()">CONNECT MASTER</button>
+<div class="tabs">
+ <button class="tab active" data-tab="control">COLOUR CONTROL</button>
+ <button class="tab" data-tab="studio">SHOW STUDIO</button>
+ <button class="tab" data-tab="devices">DEVICE MANAGER</button>
+</div>
 
-<p id="status">Disconnected</p>
-<p id="devices">0 smartphones connected</p>
+<section id="control" class="page">
+ <div class="panel">
+  <h2>Master connection</h2>
+  <div class="grid">
+   <label class="field">Room code<input id="room" value="ZORO-01"></label>
+   <div class="field"><span>&nbsp;</span><button onclick="connectMaster()">CONNECT MASTER</button></div>
+  </div>
+  <p id="connectionText" class="small">Connect to your room to control slaves.</p>
+  <label class="field">Target device
+   <select id="target"><option value="ALL">ALL PHONES</option></select>
+  </label>
+  <div class="grid">
+   <label class="field">Colour<input type="color" id="quickColor" value="#ff0000"></label>
+   <label class="field">Dimmer <b id="quickDimmerLabel">100%</b><input type="range" id="quickDimmer" min="0" max="100" value="100"></label>
+  </div>
+  <div class="actions">
+   <button onclick="sendQuickColor()">SEND COLOUR</button>
+   <button class="danger" onclick="sendBlackout()">BLACKOUT</button>
+  </div>
+  <p id="feedback" class="small"></p>
+ </div>
+</section>
 
-<h3>Select Broadcast Colour</h3>
-<input type="color" id="picker" value="#ff0000">
+<section id="studio" class="page hide">
+ <div class="panel">
+  <div class="top">
+   <div>
+    <h2>SHOW STUDIO</h2>
+    <div class="small">Build a cue-by-cue lighting show, preview it, save it, then broadcast.</div>
+   </div>
+   <div class="actions">
+    <button class="secondary" onclick="newShow()">NEW SHOW</button>
+    <button class="secondary" onclick="saveShow()">SAVE SHOW</button>
+   </div>
+  </div>
 
-<h3 id="hex">#FF0000</h3>
-<button onclick="broadcast()">BROADCAST COLOUR</button>
-<button class="black" onclick="blackout()">BLACKOUT</button>
+  <div class="grid">
+   <label class="field">Show name<input id="showName" value="My ZOROLIGHT Show"></label>
+   <label class="field">Target
+    <select id="showTarget"><option value="ALL">ALL PHONES</option></select>
+   </label>
+  </div>
+
+  <div class="actions">
+   <button onclick="addCue()">+ ADD CUE</button>
+   <button class="secondary" onclick="addPreset('fade')">+ FADE CUE</button>
+   <button class="secondary" onclick="addPreset('pulse')">+ PULSE CUE</button>
+   <button class="secondary" onclick="addPreset('gradient')">+ GRADIENT CUE</button>
+  </div>
+
+  <h3>Timeline</h3>
+  <div class="timeline">
+   <div id="ruler" class="ruler"></div>
+   <div id="track" class="track"></div>
+  </div>
+  <div id="cueList" class="cue-list"></div>
+  <div class="small" style="margin-top:9px">
+   Each cue runs for its set duration. Effects and dimmer are simulated on the phone screen. Pan/tilt are visual beam-orientation values.
+  </div>
+ </div>
+
+ <div class="grid">
+  <div class="panel">
+   <h3>Selected cue editor</h3>
+   <div id="emptyEditor" class="small">Select a cue in the timeline or add a new cue.</div>
+   <div id="cueEditor" class="hide">
+    <label class="field">Cue label<input id="cueLabel" maxlength="32"></label>
+    <div class="grid">
+     <label class="field">Colour<input type="color" id="cueColor"></label>
+     <label class="field">Duration (seconds)<input type="number" id="cueDuration" min="0.2" max="3600" step="0.1"></label>
+    </div>
+    <label class="field">Dimmer <b id="cueDimmerLabel">100%</b><input type="range" id="cueDimmer" min="0" max="100"></label>
+    <label class="field">Effect
+     <select id="cueEffect">
+      <option value="solid">Solid</option>
+      <option value="fade">Fade in</option>
+      <option value="pulse">Pulse</option>
+      <option value="strobe">Strobe (slow)</option>
+      <option value="gradient">Gradient</option>
+      <option value="stripes">Stripes</option>
+      <option value="sweep">Sweep</option>
+     </select>
+    </label>
+    <div class="grid">
+     <label class="field">Pan (-180 to 180)<input type="number" id="cuePan" min="-180" max="180"></label>
+     <label class="field">Tilt (-90 to 90)<input type="number" id="cueTilt" min="-90" max="90"></label>
+    </div>
+    <div class="actions">
+     <button class="secondary" onclick="duplicateCue()">DUPLICATE</button>
+     <button class="danger" onclick="removeCue()">DELETE CUE</button>
+    </div>
+   </div>
+  </div>
+
+  <div class="panel">
+   <h3>Show preview & playback</h3>
+   <div id="preview" class="preview">SHOW PREVIEW</div>
+   <p id="showDuration" class="small">Total length: 0 seconds</p>
+   <div class="actions">
+    <button class="green" onclick="previewShow()">PREVIEW</button>
+    <button onclick="playShow()">BROADCAST SHOW</button>
+    <button class="secondary" onclick="pausePreview()">PAUSE PREVIEW</button>
+    <button class="danger" onclick="stopShow()">STOP SHOW</button>
+   </div>
+   <label class="field">Saved shows
+    <select id="savedShows"><option value="">Select saved show</option></select>
+   </label>
+   <div class="actions">
+    <button class="secondary" onclick="loadShow()">LOAD SHOW</button>
+    <button class="danger" onclick="deleteSavedShow()">DELETE SAVED</button>
+   </div>
+   <p class="small">Saved shows are stored in this browser on this laptop. Export/import can be added later for backups.</p>
+  </div>
+ </div>
+</section>
+
+<section id="devices" class="page hide">
+ <div class="panel">
+  <h2>DEVICE MANAGER</h2>
+  <p id="deviceCount" class="small">0 smartphones connected</p>
+  <div id="deviceList" class="small">Connect phones using the same room code and open /slave.</div>
+ </div>
+</section>
 </main>
 
 <script>
-let ws;
-let connected=false;
+let ws=null,connected=false,devices=[],cues=[],selectedCue=0;
+let previewTimer=null,previewStart=0,previewPaused=false;
 
-function connect(){
+const $=id=>document.getElementById(id);
+function room(){return $('room').value.trim().toUpperCase()}
+
+function connectMaster(){
  if(ws)ws.close();
+ connected=false;
+ $('connection').textContent='CONNECTING...';
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
 
- ws=new WebSocket(
- (location.protocol==="https:"?"wss://":"ws://")+location.host
- );
-
- ws.onopen=()=>{
- ws.send(JSON.stringify({
- type:"join",role:"master",
- room:document.getElementById("room").value.trim().toUpperCase()
+ ws.onopen=()=>ws.send(JSON.stringify({
+  type:'join',role:'master',room:room()
  }));
- };
 
  ws.onmessage=e=>{
- const m=JSON.parse(e.data);
- if(m.type==="joined"){
- connected=true;
- document.getElementById("status").innerText="MASTER CONNECTED";
- }
- if(m.type==="devices"){
- document.getElementById("devices").innerText=
- m.count+" smartphones connected";
- }
- if(m.type==="error"){
- document.getElementById("status").innerText=m.message;
- }
+  const m=JSON.parse(e.data);
+  if(m.type==='joined'){
+   connected=true;
+   $('connection').textContent='MASTER CONNECTED';
+   $('connectionText').textContent='Connected to room '+room();
+  }
+  if(m.type==='devices'){
+   devices=m.devices||[];
+   renderDevices();
+  }
+  if(m.type==='sent')$('feedback').textContent=m.message||'Command sent.';
+  if(m.type==='error')$('feedback').textContent=m.message;
  };
 
  ws.onclose=()=>{
- connected=false;
- document.getElementById("status").innerText="Disconnected";
+  connected=false;
+  $('connection').textContent='DISCONNECTED';
+  $('connectionText').textContent='Connection closed. Reconnect master.';
+ };
+ ws.onerror=()=>{$('connection').textContent='CONNECTION ERROR';};
+}
+
+function requireConnection(){
+ if(!connected||!ws||ws.readyState!==WebSocket.OPEN){
+  alert('Connect master first.');
+  return false;
+ }
+ return true;
+}
+
+function target(){return $('target').value||'ALL'}
+
+function sendQuickColor(){
+ if(!requireConnection())return;
+ ws.send(JSON.stringify({
+  type:'color',room:room(),targetId:target(),
+  color:$('quickColor').value,
+  dimmer:Number($('quickDimmer').value)
+ }));
+}
+
+function sendBlackout(){
+ if(!requireConnection())return;
+ ws.send(JSON.stringify({
+  type:'blackout',room:room(),targetId:target()
+ }));
+}
+
+function renderDevices(){
+ ['target','showTarget'].forEach(id=>{
+  const el=$(id),old=el.value;
+  el.innerHTML='<option value="ALL">ALL PHONES</option>';
+  devices.forEach(d=>{
+   const o=document.createElement('option');
+   o.value=d.id;
+   o.textContent=d.name;
+   el.appendChild(o);
+  });
+  el.value=[...el.options].some(o=>o.value===old)?old:'ALL';
+ });
+
+ $('deviceCount').textContent=devices.length+' smartphones connected';
+ $('deviceList').innerHTML='';
+
+ if(!devices.length){
+  $('deviceList').textContent='No phones connected yet.';
+  return;
+ }
+
+ devices.forEach(d=>{
+  const card=document.createElement('div');
+  card.className='device';
+  const title=document.createElement('b');
+  title.textContent=d.name+' • ONLINE';
+  const id=document.createElement('div');
+  id.className='small';
+  id.textContent='Device ID: '+d.id.slice(0,12);
+  const b=document.createElement('button');
+  b.textContent='SELECT THIS PHONE';
+  b.onclick=()=>{
+   $('target').value=d.id;
+   $('showTarget').value=d.id;
+   document.querySelector('[data-tab="control"]').click();
+  };
+  card.append(title,id,b);
+  $('deviceList').appendChild(card);
+ });
+}
+
+function blankCue(effect='solid'){
+ return {
+  label:'Scene '+(cues.length+1),
+  duration:5,color:'#3366FF',
+  dimmer:100,effect,pan:0,tilt:0
  };
 }
 
-document.getElementById("picker").oninput=e=>{
- document.getElementById("hex").innerText=e.target.value.toUpperCase();
-};
-
-function broadcast(){
- if(!connected)return alert("Connect master first");
- ws.send(JSON.stringify({
- type:"color",
- room:document.getElementById("room").value.trim().toUpperCase(),
- color:document.getElementById("picker").value
- }));
+function addCue(){
+ cues.push(blankCue());
+ selectedCue=cues.length-1;
+ renderCues();
 }
 
-function blackout(){
- if(!connected)return alert("Connect master first");
- ws.send(JSON.stringify({
- type:"blackout",
- room:document.getElementById("room").value.trim().toUpperCase()
- }));
+function addPreset(effect){
+ const c=blankCue(effect);
+ if(effect==='fade')c.label='Fade In';
+ if(effect==='pulse')c.label='Pulse';
+ if(effect==='gradient')c.label='Gradient';
+ cues.push(c);
+ selectedCue=cues.length-1;
+ renderCues();
 }
+
+function newShow(){
+ if(!confirm('Start a new show? Unsaved changes will be lost.'))return;
+ cues=[];
+ selectedCue=0;
+ $('showName').value='My ZOROLIGHT Show';
+ renderCues();
+}
+
+function totalDuration(){
+ return cues.reduce((s,c)=>s+(Number(c.duration)||0),0);
+}
+
+function renderCues(){
+ const list=$('cueList');
+ list.innerHTML='';
+
+ cues.forEach((c,i)=>{
+  const row=document.createElement('div');
+  row.className='cue'+(i===selectedCue?' selected':'');
+  row.onclick=()=>{selectedCue=i;renderCues();};
+
+  const n=document.createElement('b');
+  n.textContent=String(i+1).padStart(2,'0');
+
+  const label=document.createElement('div');
+  label.textContent=c.label||('Scene '+(i+1));
+  label.style.overflow='hidden';
+
+  const dur=document.createElement('span');
+  dur.className='small';
+  dur.textContent=(Number(c.duration)||0)+'s';
+
+  const sw=document.createElement('div');
+  sw.className='swatch';
+  sw.style.background=c.color;
+
+  const eff=document.createElement('span');
+  eff.className='small effectCell';
+  eff.textContent=c.effect;
+
+  const del=document.createElement('div');
+  del.className='removeCell';
+  const b=document.createElement('button');
+  b.className='danger';
+  b.textContent='×';
+  b.onclick=e=>{
+   e.stopPropagation();
+   cues.splice(i,1);
+   selectedCue=Math.max(0,Math.min(selectedCue,cues.length-1));
+   renderCues();
+  };
+  del.appendChild(b);
+  row.append(n,label,dur,sw,eff,del);
+  list.appendChild(row);
+ });
+
+ renderTrack();
+ $('showDuration').textContent='Total length: '+totalDuration().toFixed(1)+' seconds';
+
+ if(cues.length){
+  $('emptyEditor').classList.add('hide');
+  $('cueEditor').classList.remove('hide');
+  fillEditor();
+ }else{
+  $('emptyEditor').classList.remove('hide');
+  $('cueEditor').classList.add('hide');
+ }
+}
+
+function renderTrack(){
+ const ruler=$('ruler'),track=$('track');
+ ruler.innerHTML='';
+ track.innerHTML='';
+ const total=Math.max(1,totalDuration());
+
+ for(let t=0;t<=total;t+=Math.max(1,Math.ceil(total/8))){
+  const s=document.createElement('span');
+  s.textContent=t+'s';
+  ruler.appendChild(s);
+ }
+
+ cues.forEach(c=>{
+  const b=document.createElement('div');
+  b.className='block';
+  b.style.flex=(Number(c.duration)||1)+' 1 0';
+  b.style.background=c.color;
+  b.textContent=c.label;
+  b.title=c.label+' • '+c.duration+'s';
+  track.appendChild(b);
+ });
+}
+
+function fillEditor(){
+ const c=cues[selectedCue];
+ if(!c)return;
+ $('cueLabel').value=c.label;
+ $('cueColor').value=c.color;
+ $('cueDuration').value=c.duration;
+ $('cueDimmer').value=c.dimmer;
+ $('cueDimmerLabel').textContent=c.dimmer+'%';
+ $('cueEffect').value=c.effect;
+ $('cuePan').value=c.pan;
+ $('cueTilt').value=c.tilt;
+}
+
+function updateSelected(){
+ const c=cues[selectedCue];
+ if(!c)return;
+
+ c.label=$('cueLabel').value||'Scene';
+ c.color=$('cueColor').value;
+ c.duration=Math.max(.2,Math.min(3600,Number($('cueDuration').value)||1));
+ c.dimmer=Number($('cueDimmer').value);
+ c.effect=$('cueEffect').value;
+ c.pan=Math.max(-180,Math.min(180,Number($('cuePan').value)||0));
+ c.tilt=Math.max(-90,Math.min(90,Number($('cueTilt').value)||0));
+
+ $('cueDimmerLabel').textContent=c.dimmer+'%';
+ renderCues();
+}
+
+['cueLabel','cueColor','cueDuration','cueDimmer','cueEffect','cuePan','cueTilt']
+ .forEach(id=>$(id).addEventListener('input',updateSelected));
+
+function removeCue(){
+ if(!cues.length)return;
+ cues.splice(selectedCue,1);
+ selectedCue=Math.max(0,selectedCue-1);
+ renderCues();
+}
+
+function duplicateCue(){
+ if(!cues[selectedCue])return;
+ cues.splice(selectedCue+1,0,{
+  ...cues[selectedCue],
+  label:cues[selectedCue].label+' copy'
+ });
+ selectedCue++;
+ renderCues();
+}
+
+function saveShow(){
+ if(!cues.length)return alert('Add at least one cue.');
+ const name=$('showName').value.trim()||'My Show';
+ let saved=JSON.parse(localStorage.getItem('zorolight_shows')||'{}');
+ saved[name]=JSON.parse(JSON.stringify(cues));
+ localStorage.setItem('zorolight_shows',JSON.stringify(saved));
+ refreshSaved();
+ $('savedShows').value=name;
+ alert('Show saved in this browser.');
+}
+
+function refreshSaved(){
+ const saved=JSON.parse(localStorage.getItem('zorolight_shows')||'{}');
+ $('savedShows').innerHTML='<option value="">Select saved show</option>';
+ Object.keys(saved).forEach(name=>{
+  const o=document.createElement('option');
+  o.value=name;
+  o.textContent=name;
+  $('savedShows').appendChild(o);
+ });
+}
+
+function loadShow(){
+ const name=$('savedShows').value;
+ if(!name)return alert('Select a saved show.');
+ const saved=JSON.parse(localStorage.getItem('zorolight_shows')||'{}');
+ cues=JSON.parse(JSON.stringify(saved[name]||[]));
+ $('showName').value=name;
+ selectedCue=0;
+ renderCues();
+}
+
+function deleteSavedShow(){
+ const name=$('savedShows').value;
+ if(!name)return;
+ const saved=JSON.parse(localStorage.getItem('zorolight_shows')||'{}');
+ delete saved[name];
+ localStorage.setItem('zorolight_shows',JSON.stringify(saved));
+ refreshSaved();
+}
+
+function playShow(){
+ if(!requireConnection())return;
+ if(!cues.length)return alert('Add at least one cue to the timeline.');
+
+ ws.send(JSON.stringify({
+  type:'show:start',
+  room:room(),
+  targetId:$('showTarget').value||'ALL',
+  showName:$('showName').value,
+  cues
+ }));
+ $('feedback').textContent='Broadcasting show...';
+}
+
+function stopShow(){
+ if(!requireConnection())return;
+ ws.send(JSON.stringify({
+  type:'show:stop',
+  room:room(),
+  targetId:$('showTarget').value||'ALL'
+ }));
+ stopPreview();
+}
+
+function cueAt(elapsed){
+ let t=0;
+ for(const c of cues){
+  const d=Number(c.duration)||1;
+  if(elapsed<t+d){
+   return {
+    cue:c,
+    progress:Math.max(0,Math.min(1,(elapsed-t)/d))
+   };
+  }
+  t+=d;
+ }
+ return null;
+}
+
+function previewFrame(){
+ if(previewPaused)return;
+ const elapsed=(Date.now()-previewStart)/1000;
+ const active=cueAt(elapsed);
+ if(!active){stopPreview();return;}
+
+ const c=active.cue;
+ const p=$('preview');
+ p.style.background=c.color;
+ p.style.opacity=String(c.dimmer/100);
+
+ p.style.backgroundImage=
+  c.effect==='stripes'
+   ?'repeating-linear-gradient(90deg,transparent 0 18px,#ffffff66 18px 28px)'
+   :c.effect==='gradient'
+    ?'linear-gradient(120deg,'+c.color+',#ffffff,#202060)'
+    :'none';
+
+ if(c.effect==='pulse'){
+  p.style.opacity=String((c.dimmer/100)*(.35+.65*Math.abs(Math.sin(elapsed*4))));
+ }
+ if(c.effect==='strobe'){
+  p.style.opacity=String((Math.floor(elapsed*3)%2)?0:c.dimmer/100);
+ }
+ if(c.effect==='sweep'){
+  p.style.backgroundImage='linear-gradient(90deg,transparent,'+c.color+',transparent)';
+ }
+ p.textContent=c.label+' • '+c.effect;
+ previewTimer=requestAnimationFrame(previewFrame);
+}
+
+function previewShow(){
+ if(!cues.length)return alert('Add cues first.');
+ stopPreview();
+ previewPaused=false;
+ previewStart=Date.now();
+ previewFrame();
+}
+
+function pausePreview(){
+ if(previewTimer){
+  cancelAnimationFrame(previewTimer);
+  previewTimer=null;
+  previewPaused=true;
+ }
+}
+
+function stopPreview(){
+ if(previewTimer)cancelAnimationFrame(previewTimer);
+ previewTimer=null;
+ previewPaused=false;
+ $('preview').style.opacity='1';
+ $('preview').style.backgroundImage='none';
+ $('preview').style.background='#000';
+ $('preview').textContent='SHOW PREVIEW';
+}
+
+document.querySelectorAll('.tab').forEach(b=>
+ b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>
+   x.classList.toggle('active',x===b)
+  );
+  document.querySelectorAll('.page').forEach(p=>
+   p.classList.toggle('hide',p.id!==b.dataset.tab)
+  );
+ })
+);
+
+$('quickDimmer').oninput=()=>
+ $('quickDimmerLabel').textContent=$('quickDimmer').value+'%';
+
+refreshSaved();
+addCue();
 </script>
 </body>
 </html>
