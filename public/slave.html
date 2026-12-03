@@ -1,36 +1,42 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ZOROLIGHT COLOUR SLAVE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ZOROLIGHT SLAVE</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;font-family:Arial}
-body{background:#000;color:white}
-#screen{height:100vh;width:100vw;background:#000;
-display:flex;justify-content:center;align-items:center}
-#setup{background:#17233b;padding:25px;border-radius:18px;
-width:90%;max-width:400px}
-input,button{width:100%;padding:15px;border:0;
-border-radius:9px;font-size:17px;margin-top:12px}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial}
+#screen{position:fixed;inset:0;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#beam{position:absolute;width:120vmax;height:120vmax;opacity:.35;pointer-events:none;background:radial-gradient(ellipse at center,transparent 0 20%,#fff 21% 22%,transparent 23% 100%);transform:rotate(0deg) scale(.8)}
+#pattern{position:absolute;inset:0;pointer-events:none}
+#setup{position:relative;z-index:5;background:#17233b;color:#fff;padding:25px;border-radius:18px;width:90%;max-width:400px}
+input,button{width:100%;padding:14px;border:0;border-radius:9px;font-size:17px;margin-top:12px}
+input{background:#0c1427;color:#fff}
 button{background:#8297ff;font-weight:bold}
 #status{font-size:14px}
-#settings{position:fixed;bottom:15px;left:15px;
-width:auto;padding:10px;background:#333;color:white}
+#settings{position:fixed;z-index:8;bottom:14px;left:14px;width:auto;padding:9px 12px;background:#333;color:#fff;opacity:.7}
+#showLabel{position:fixed;z-index:3;top:12px;left:0;right:0;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 5px #000;opacity:.7}
 </style>
 </head>
 <body>
+
 <div id="screen">
-<div id="setup">
-<h2>ZOROLIGHT SLAVE</h2>
-<p>Connect to the Master colour broadcast.</p>
-<label>Room Code</label>
-<input id="room" value="ZORO-01">
-<button onclick="connect()">CONNECT TO MASTER</button>
-<p id="status">Disconnected</p>
-</div>
+ <div id="beam"></div>
+ <div id="pattern"></div>
+ <div id="showLabel"></div>
+
+ <div id="setup">
+  <h2>ZOROLIGHT SLAVE</h2>
+  <p>Connect this phone to the Master.</p>
+  <label>Room Code</label>
+  <input id="room" value="ZORO-01">
+  <label>Phone Name</label>
+  <input id="phoneName" value="PHONE">
+  <button onclick="connect()">CONNECT TO MASTER</button>
+  <p id="status">Disconnected</p>
+ </div>
 </div>
 
 <button id="settings" onclick="showSettings()" hidden>
@@ -38,48 +44,214 @@ Connection settings
 </button>
 
 <script>
-let ws;
+let ws=null;
+let showTimer=null;
+let showState=null;
+
+let deviceId=localStorage.getItem('zorolight_device_id');
+
+if(!deviceId){
+ deviceId=(crypto.randomUUID
+  ?crypto.randomUUID()
+  :'PHONE-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+ localStorage.setItem('zorolight_device_id',deviceId);
+}
+
+const oldName=localStorage.getItem('zorolight_phone_name');
+
+if(oldName){
+ document.getElementById('phoneName').value=oldName;
+}
+
+const $=id=>document.getElementById(id);
+
 function connect(){
  if(ws)ws.close();
 
- const room=document.getElementById("room").value.trim().toUpperCase();
+ const room=$('room').value.trim().toUpperCase();
+ const name=$('phoneName').value.trim();
+
+ if(!room||!name){
+  return alert('Enter room code and phone name.');
+ }
+
+ localStorage.setItem('zorolight_phone_name',name);
+ $('status').textContent='Connecting...';
 
  ws=new WebSocket(
- (location.protocol==="https:"?"wss://":"ws://")+location.host
+  (location.protocol==='https:'?'wss://':'ws://')+location.host
  );
 
  ws.onopen=()=>{
- ws.send(JSON.stringify({
- type:"join",role:"slave",room:room
- }));
+  ws.send(JSON.stringify({
+   type:'join',
+   role:'slave',
+   room,
+   deviceId,
+   deviceName:name
+  }));
  };
 
  ws.onmessage=e=>{
- const m=JSON.parse(e.data);
+  const m=JSON.parse(e.data);
 
- if(m.type==="joined"){
- document.getElementById("setup").style.display="none";
- document.getElementById("settings").hidden=false;
- document.getElementById("status").innerText="Connected";
- }
+  if(m.type==='joined'){
+   $('setup').style.display='none';
+   $('settings').hidden=false;
+  }
 
- if(m.type==="color"){
- document.getElementById("screen").style.backgroundColor=m.color;
- }
- if(m.type==="error"){
- document.getElementById("status").innerText=m.message;
- }
+  if(m.type==='color'){
+   stopShow();
+   applyCue({
+    color:m.color,
+    dimmer:m.dimmer===undefined?100:m.dimmer,
+    effect:'solid',
+    pan:0,
+    tilt:0
+   },0);
+  }
+
+  if(m.type==='show:start'){
+   startShow(m);
+  }
+
+  if(m.type==='show:stop'){
+   stopShow();
+   setColour('#000000',0);
+  }
+
+  if(m.type==='error'){
+   $('status').textContent=m.message;
+  }
  };
 
  ws.onclose=()=>{
- document.getElementById("setup").style.display="block";
- document.getElementById("settings").hidden=true;
- document.getElementById("status").innerText="Disconnected";
+  $('setup').style.display='block';
+  $('settings').hidden=true;
+  $('status').textContent='Disconnected';
+  stopShow();
+ };
+
+ ws.onerror=()=>{
+  $('status').textContent='Connection error';
  };
 }
 
+function setColour(color,dimmer){
+ $('screen').style.backgroundColor=color;
+ $('screen').style.opacity=String(
+  Math.max(0,Math.min(100,dimmer))/100
+ );
+}
+
+function applyCue(c,elapsed){
+ const screen=$('screen');
+ const pattern=$('pattern');
+ const beam=$('beam');
+
+ const d=Math.max(
+  0,
+  Math.min(100,Number(c.dimmer)||0)
+ )/100;
+
+ screen.style.opacity=String(d);
+ screen.style.backgroundColor=c.color;
+ pattern.style.backgroundImage='none';
+ pattern.style.opacity=String(d);
+ beam.style.opacity='0';
+
+ beam.style.transform=
+  'rotate('+((Number(c.pan)||0)/2)+'deg) rotateX('+((Number(c.tilt)||0)/2)+'deg)';
+
+ if(c.effect==='fade'){
+  screen.style.opacity=String(
+   d*Math.min(1,Math.max(.04,elapsed/Math.min(1.5,c.duration)))
+  );
+ }
+ else if(c.effect==='pulse'){
+  screen.style.opacity=String(
+   d*(.25+.75*Math.abs(Math.sin(elapsed*4)))
+  );
+ }
+ else if(c.effect==='strobe'){
+  screen.style.opacity=String(
+   (Math.floor(elapsed*3)%2)?0:d
+  );
+ }
+ else if(c.effect==='gradient'){
+  pattern.style.backgroundImage=
+   'linear-gradient(120deg,'+c.color+',#ffffff,#14245e)';
+  pattern.style.opacity=String(d*.8);
+ }
+ else if(c.effect==='stripes'){
+  pattern.style.backgroundImage=
+   'repeating-linear-gradient(90deg,transparent 0 18px,'+c.color+' 18px 38px)';
+  pattern.style.opacity=String(d);
+ }
+ else if(c.effect==='sweep'){
+  beam.style.opacity=String(d*.55);
+  beam.style.background=
+   'radial-gradient(ellipse at center,transparent 0 12%, '+c.color+' 13% 14%, transparent 15% 100%)';
+ }
+}
+
+function startShow(m){
+ stopShow();
+
+ showState={
+  cues:m.cues||[],
+  startAt:Number(m.startAt)||Date.now(),
+  name:m.showName||'ZOROLIGHT SHOW'
+ };
+
+ $('showLabel').textContent=showState.name;
+
+ showTimer=setInterval(renderShow,40);
+ renderShow();
+}
+
+function renderShow(){
+ if(!showState)return;
+
+ // Wait for the synchronized show start time.
+ if(Date.now()<showState.startAt){
+  setColour('#000000',0);
+  return;
+ }
+
+ const elapsed=(Date.now()-showState.startAt)/1000;
+ let t=0;
+
+ for(const c of showState.cues){
+  const duration=Math.max(.2,Number(c.duration)||1);
+
+  if(elapsed<t+duration){
+   applyCue(c,elapsed-t);
+   return;
+  }
+
+  t+=duration;
+ }
+
+ stopShow();
+ setColour('#000000',0);
+ $('showLabel').textContent='SHOW COMPLETE';
+}
+
+function stopShow(){
+ if(showTimer)clearInterval(showTimer);
+
+ showTimer=null;
+ showState=null;
+
+ $('pattern').style.backgroundImage='none';
+ $('beam').style.opacity='0';
+ $('screen').style.opacity='1';
+}
+
 function showSettings(){
- document.getElementById("setup").style.display="block";
+ $('setup').style.display='block';
+ $('status').textContent='Connected — reconnect to apply changes';
 }
 </script>
 </body>
