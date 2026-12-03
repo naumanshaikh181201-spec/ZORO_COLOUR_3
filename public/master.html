@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZOROLIGHT MASTER</title>
+<style>
+body{margin:0;background:#101629;color:white;font-family:Arial;padding:25px}
+main{max-width:650px;margin:auto;background:#1b2740;padding:25px;border-radius:20px}
+h1{color:#91a5ff}
+input,button{padding:14px;border-radius:10px;border:0;font-size:16px}
+input[type=text]{width:90%;background:#0c1427;color:white}
+input[type=color]{width:100%;height:110px;cursor:pointer}
+button{cursor:pointer;background:#8297ff;color:#101629;font-weight:bold;margin-top:12px}
+.black{background:#ff6378}
+#status{margin:18px 0;color:#60e6ae}
+</style>
+</head>
+<body>
+<main>
+<h1>ZOROLIGHT MASTER</h1>
+<p>Internet Colour Broadcasting Controller</p>
+
+<label>Room Code</label><br><br>
+<input id="room" value="ZORO-01">
+<br><br>
+<button onclick="connect()">CONNECT MASTER</button>
+
+<p id="status">Disconnected</p>
+<p id="devices">0 smartphones connected</p>
+
+<h3>Select Broadcast Colour</h3>
+<input type="color" id="picker" value="#ff0000">
+
+<h3 id="hex">#FF0000</h3>
+<button onclick="broadcast()">BROADCAST COLOUR</button>
+<button class="black" onclick="blackout()">BLACKOUT</button>
+</main>
+
+<script>
+let ws;
+let connected=false;
+
+function connect(){
+ if(ws)ws.close();
+
+ ws=new WebSocket(
+ (location.protocol==="https:"?"wss://":"ws://")+location.host
+ );
+
+ ws.onopen=()=>{
+ ws.send(JSON.stringify({
+ type:"join",role:"master",
+ room:document.getElementById("room").value.trim().toUpperCase()
+ }));
+ };
+
+ ws.onmessage=e=>{
+ const m=JSON.parse(e.data);
+ if(m.type==="joined"){
+ connected=true;
+ document.getElementById("status").innerText="MASTER CONNECTED";
+ }
+ if(m.type==="devices"){
+ document.getElementById("devices").innerText=
+ m.count+" smartphones connected";
+ }
+ if(m.type==="error"){
+ document.getElementById("status").innerText=m.message;
+ }
+ };
+
+ ws.onclose=()=>{
+ connected=false;
+ document.getElementById("status").innerText="Disconnected";
+ };
+}
+
+document.getElementById("picker").oninput=e=>{
+ document.getElementById("hex").innerText=e.target.value.toUpperCase();
+};
+
+function broadcast(){
+ if(!connected)return alert("Connect master first");
+ ws.send(JSON.stringify({
+ type:"color",
+ room:document.getElementById("room").value.trim().toUpperCase(),
+ color:document.getElementById("picker").value
+ }));
+}
+
+function blackout(){
+ if(!connected)return alert("Connect master first");
+ ws.send(JSON.stringify({
+ type:"blackout",
+ room:document.getElementById("room").value.trim().toUpperCase()
+ }));
+}
+</script>
+</body>
+</html>
