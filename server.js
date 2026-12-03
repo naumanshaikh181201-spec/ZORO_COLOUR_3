@@ -9,6 +9,13 @@ const wss = new WebSocket.Server({ server });
 const rooms = new Map();
 
 app.use(express.static(path.join(__dirname, "public")));
+app.get("/master", (_req, res) =>
+  res.sendFile(path.join(__dirname, "public", "master.html"))
+);
+
+app.get("/slave", (_req, res) =>
+  res.sendFile(path.join(__dirname, "public", "slave.html"))
+);
 app.get("/", (_req, res) => res.redirect("/master"));
 
 function send(ws, data) {
