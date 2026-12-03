@@ -1,0 +1,86 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZOROLIGHT COLOUR SLAVE</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;font-family:Arial}
+body{background:#000;color:white}
+#screen{height:100vh;width:100vw;background:#000;
+display:flex;justify-content:center;align-items:center}
+#setup{background:#17233b;padding:25px;border-radius:18px;
+width:90%;max-width:400px}
+input,button{width:100%;padding:15px;border:0;
+border-radius:9px;font-size:17px;margin-top:12px}
+button{background:#8297ff;font-weight:bold}
+#status{font-size:14px}
+#settings{position:fixed;bottom:15px;left:15px;
+width:auto;padding:10px;background:#333;color:white}
+</style>
+</head>
+<body>
+<div id="screen">
+<div id="setup">
+<h2>ZOROLIGHT SLAVE</h2>
+<p>Connect to the Master colour broadcast.</p>
+<label>Room Code</label>
+<input id="room" value="ZORO-01">
+<button onclick="connect()">CONNECT TO MASTER</button>
+<p id="status">Disconnected</p>
+</div>
+</div>
+
+<button id="settings" onclick="showSettings()" hidden>
+Connection settings
+</button>
+
+<script>
+let ws;
+function connect(){
+ if(ws)ws.close();
+
+ const room=document.getElementById("room").value.trim().toUpperCase();
+
+ ws=new WebSocket(
+ (location.protocol==="https:"?"wss://":"ws://")+location.host
+ );
+
+ ws.onopen=()=>{
+ ws.send(JSON.stringify({
+ type:"join",role:"slave",room:room
+ }));
+ };
+
+ ws.onmessage=e=>{
+ const m=JSON.parse(e.data);
+
+ if(m.type==="joined"){
+ document.getElementById("setup").style.display="none";
+ document.getElementById("settings").hidden=false;
+ document.getElementById("status").innerText="Connected";
+ }
+
+ if(m.type==="color"){
+ document.getElementById("screen").style.backgroundColor=m.color;
+ }
+ if(m.type==="error"){
+ document.getElementById("status").innerText=m.message;
+ }
+ };
+
+ ws.onclose=()=>{
+ document.getElementById("setup").style.display="block";
+ document.getElementById("settings").hidden=true;
+ document.getElementById("status").innerText="Disconnected";
+ };
+}
+
+function showSettings(){
+ document.getElementById("setup").style.display="block";
+}
+</script>
+</body>
+</html>
