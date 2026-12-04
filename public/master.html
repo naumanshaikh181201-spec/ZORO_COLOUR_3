@@ -89,6 +89,26 @@ button.green{background:var(--green);color:#082318}
   <div class="actions">
    <button onclick="sendQuickColor()">SEND COLOUR</button>
    <button class="danger" onclick="sendBlackout()">BLACKOUT</button>
+   
+<h3>LIVE KEYBOARD COLOUR CONTROL</h3>
+<p class="small">
+  Press R, G, B, W, Y, C, M, O or K on your keyboard.
+</p>
+<div class="actions">
+  <button onclick="keyboardColour('#FF0000')">R — RED</button>
+  <button onclick="keyboardColour('#00D060')">G — GREEN</button>
+  <button onclick="keyboardColour('#205CFF')">B — BLUE</button>
+  <button onclick="keyboardColour('#FFFFFF')">W — WHITE</button>
+</div>
+<div class="actions">
+  <button onclick="keyboardColour('#FFD000')">Y — YELLOW</button>
+  <button onclick="keyboardColour('#00DDEB')">C — CYAN</button>
+  <button onclick="keyboardColour('#D52AFF')">M — MAGENTA</button>
+  <button onclick="keyboardColour('#FF8500')">O — ORANGE</button>
+  <button class="danger" onclick="sendBlackout()">K — BLACKOUT</button>
+</div>
+<p id="keyboardStatus" class="small">Keyboard control ready.</p>
+
   </div>
   <p id="feedback" class="small"></p>
  </div>
@@ -126,6 +146,18 @@ button.green{background:var(--green);color:#082318}
    <div id="ruler" class="ruler"></div>
    <div id="track" class="track"></div>
   </div>
+  
+<h3>COLOUR vs TIME GRAPH</h3>
+<div style="width:100%;overflow-x:auto;background:#0b1426;border-radius:12px;padding:10px">
+  <canvas id="colourGraph" width="1000" height="210"
+    style="width:100%;min-width:650px;display:block;touch-action:pan-y">
+  </canvas>
+</div>
+<p class="small">
+  Click a colour block to select its cue. Drag a vertical boundary
+  to change the timing.
+</p>
+
   <div id="cueList" class="cue-list"></div>
   <div class="small" style="margin-top:9px">
    Each cue runs for its set duration. Effects and dimmer are simulated on the phone screen. Pan/tilt are visual beam-orientation values.
@@ -152,6 +184,7 @@ button.green{background:var(--green);color:#082318}
       <option value="gradient">Gradient</option>
       <option value="stripes">Stripes</option>
       <option value="sweep">Sweep</option>
+      <option value="crossfade">Crossfade from previous colour</option>
      </select>
     </label>
     <div class="grid">
@@ -254,6 +287,58 @@ function sendQuickColor(){
   dimmer:Number($('quickDimmer').value)
  }));
 }
+
+function keyboardColour(color) {
+  if (!requireConnection()) return;
+
+  $('quickColor').value = color;
+
+  ws.send(JSON.stringify({
+    type: 'color',
+    room: room(),
+    targetId: target(),
+    color: color,
+    dimmer: Number($('quickDimmer').value)
+  }));
+
+  $('keyboardStatus').textContent =
+    'LIVE BROADCAST: ' + color;
+}
+
+const keyboardMap = {
+  r: '#FF0000',
+  g: '#00D060',
+  b: '#205CFF',
+  w: '#FFFFFF',
+  y: '#FFD000',
+  c: '#00DDEB',
+  m: '#D52AFF',
+  o: '#FF8500'
+};
+
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+  const tag = event.target.tagName;
+  if (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    event.target.isContentEditable
+  ) return;
+
+  const key = event.key.toLowerCase();
+
+  if (keyboardMap[key]) {
+    event.preventDefault();
+    keyboardColour(keyboardMap[key]);
+  }
+
+  if (key === 'k') {
+    event.preventDefault();
+    sendBlackout();
+  }
+});
 
 function sendBlackout(){
  if(!requireConnection())return;
@@ -384,6 +469,7 @@ function renderCues(){
  });
 
  renderTrack();
+ renderColourGraph();
  $('showDuration').textContent='Total length: '+totalDuration().toFixed(1)+' seconds';
 
  if(cues.length){
@@ -407,6 +493,160 @@ function renderTrack(){
   s.textContent=t+'s';
   ruler.appendChild(s);
  }
+
+function renderColourGraph() {
+  const canvas = document.getElementById("colourGraph");
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const left = 48;
+  const right = W - 20;
+  const top = 25;
+  const bottom = 165;
+  const total = Math.max(1, totalDuration());
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0b1426";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.font = "13px Arial";
+  ctx.fillStyle = "#aab7d2";
+  ctx.fillText("COLOUR", 8, 15);
+  ctx.fillText("TIME (SECONDS)", W - 150, H - 8);
+
+  // Draw time grid.
+  const steps = 8;
+  for (let i = 0; i <= steps; i++) {
+    const x = left + (right - left) * i / steps;
+    ctx.strokeStyle = "#293957";
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom + 12);
+    ctx.stroke();
+
+    ctx.fillStyle = "#aab7d2";
+    ctx.fillText(
+      (total * i / steps).toFixed(1) + "s",
+      x - 14,
+      bottom + 30
+    );
+  }
+ 
+const graph = document.getElementById("colourGraph");
+let graphDragIndex = -1;
+
+function graphTimeFromX(clientX) {
+  const rect = graph.getBoundingClientRect();
+  const x = (clientX - rect.left) * graph.width / rect.width;
+  const left = 48;
+  const right = graph.width - 20;
+  const total = Math.max(1, totalDuration());
+
+  return Math.max(
+    0,
+    Math.min(total, (x - left) / (right - left) * total)
+  );
+}
+
+graph.addEventListener("pointerdown", e => {
+  const time = graphTimeFromX(e.clientX);
+  let elapsed = 0;
+
+  graphDragIndex = -1;
+
+  for (let i = 0; i < cues.length; i++) {
+    elapsed += Number(cues[i].duration) || 1;
+
+    if (Math.abs(time - elapsed) < totalDuration() * 0.025) {
+      graphDragIndex = i;
+      break;
+    }
+  }
+
+  if (graphDragIndex !== -1) {
+    graph.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  elapsed = 0;
+  for (let i = 0; i < cues.length; i++) {
+    elapsed += Number(cues[i].duration) || 1;
+    if (time <= elapsed) {
+      selectedCue = i;
+      renderCues();
+      break;
+    }
+  }
+});
+
+graph.addEventListener("pointermove", e => {
+  if (graphDragIndex === -1) return;
+
+  const desiredTime = graphTimeFromX(e.clientX);
+  let previousTime = 0;
+
+  for (let i = 0; i < graphDragIndex; i++) {
+    previousTime += Number(cues[i].duration) || 1;
+  }
+
+  cues[graphDragIndex].duration = Math.max(
+    0.2,
+    Math.round((desiredTime - previousTime) * 10) / 10
+  );
+
+  renderCues();
+});
+
+graph.addEventListener("pointerup", () => {
+  graphDragIndex = -1;
+});
+
+graph.addEventListener("pointercancel", () => {
+  graphDragIndex = -1;
+});
+
+
+  let elapsed = 0;
+
+  cues.forEach((cue, index) => {
+    const duration = Math.max(0.2, Number(cue.duration) || 1);
+    const x1 = left + (elapsed / total) * (right - left);
+    const x2 = left + ((elapsed + duration) / total) * (right - left);
+
+    // Colour transition preview.
+    if (cue.effect === "crossfade" && index > 0) {
+      const gradient = ctx.createLinearGradient(x1, 0, x2, 0);
+      gradient.addColorStop(0, cues[index - 1].color);
+      gradient.addColorStop(1, cue.color);
+      ctx.fillStyle = gradient;
+    } else {
+      ctx.fillStyle = cue.color;
+    }
+
+    ctx.fillRect(x1, top, Math.max(2, x2 - x1), bottom - top);
+
+    ctx.strokeStyle = index === selectedCue ? "#FFFFFF" : "#667799";
+    ctx.lineWidth = index === selectedCue ? 3 : 1;
+    ctx.strokeRect(x1, top, Math.max(2, x2 - x1), bottom - top);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "12px Arial";
+    ctx.fillText(
+      cue.label || "Cue " + (index + 1),
+      x1 + 5,
+      top + 18,
+      Math.max(20, x2 - x1 - 8)
+    );
+
+    // Boundary marker.
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(x2 - 2, top - 5, 4, bottom - top + 10);
+
+    elapsed += duration;
+  });
+}
 
  cues.forEach(c=>{
   const b=document.createElement('div');
