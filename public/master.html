@@ -482,214 +482,200 @@ function renderCues(){
  }
 }
 
-function renderTrack(){
- const ruler=$('ruler'),track=$('track');
- ruler.innerHTML='';
- track.innerHTML='';
- const total=Math.max(1,totalDuration());
+function renderTrack() {
+  const ruler = $('ruler');
+  const track = $('track');
 
- for(let t=0;t<=total;t+=Math.max(1,Math.ceil(total/8))){
-  const s=document.createElement('span');
-  s.textContent=t+'s';
-  ruler.appendChild(s);
- }
+  ruler.innerHTML = '';
+  track.innerHTML = '';
 
+  const total = Math.max(1, totalDuration());
+
+  for (let i = 0; i <= 8; i++) {
+    const tick = document.createElement('span');
+    tick.textContent = (total * i / 8).toFixed(1) + 's';
+    ruler.appendChild(tick);
+  }
+
+  cues.forEach((cue, index) => {
+    const block = document.createElement('div');
+    block.className = 'block';
+    block.style.flex = (Number(cue.duration) || 1) + ' 1 0';
+    block.style.background = cue.color || '#FFFFFF';
+    block.textContent = cue.label || ('Cue ' + (index + 1));
+    block.title = (cue.label || ('Cue ' + (index + 1))) + ' • ' + cue.duration + 's';
+    block.style.cursor = 'pointer';
+    block.style.outline = index === selectedCue ? '2px solid white' : 'none';
+    block.onclick = () => {
+      selectedCue = index;
+      renderCues();
+    };
+    track.appendChild(block);
+  });
+}
+
+// Draw the colour of every cue across the show timeline.
 function renderColourGraph() {
-  const canvas = document.getElementById("colourGraph");
+  const canvas = $('colourGraph');
   if (!canvas) return;
 
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
   const left = 48;
   const right = W - 20;
   const top = 25;
   const bottom = 165;
-  const total = Math.max(1, totalDuration());
+  const total = Math.max(1, graphDragIndex >= 0 ? graphDragTotal : totalDuration());
 
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#0b1426";
+  ctx.fillStyle = '#0b1426';
   ctx.fillRect(0, 0, W, H);
+  ctx.font = '13px Arial';
+  ctx.fillStyle = '#aab7d2';
+  ctx.fillText('COLOUR', 8, 15);
+  ctx.fillText('TIME (SECONDS)', W - 150, H - 8);
 
-  ctx.font = "13px Arial";
-  ctx.fillStyle = "#aab7d2";
-  ctx.fillText("COLOUR", 8, 15);
-  ctx.fillText("TIME (SECONDS)", W - 150, H - 8);
-
-  // Draw time grid.
-  const steps = 8;
-  for (let i = 0; i <= steps; i++) {
-    const x = left + (right - left) * i / steps;
-    ctx.strokeStyle = "#293957";
+  for (let i = 0; i <= 8; i++) {
+    const x = left + (right - left) * i / 8;
+    ctx.strokeStyle = '#293957';
     ctx.beginPath();
     ctx.moveTo(x, top);
     ctx.lineTo(x, bottom + 12);
     ctx.stroke();
-
-    ctx.fillStyle = "#aab7d2";
-    ctx.fillText(
-      (total * i / steps).toFixed(1) + "s",
-      x - 14,
-      bottom + 30
-    );
+    ctx.fillStyle = '#aab7d2';
+    ctx.fillText((total * i / 8).toFixed(1) + 's', x - 14, bottom + 30);
   }
- 
-const graph = document.getElementById("colourGraph");
-let graphDragIndex = -1;
-
-function graphTimeFromX(clientX) {
-  const rect = graph.getBoundingClientRect();
-  const x = (clientX - rect.left) * graph.width / rect.width;
-  const left = 48;
-  const right = graph.width - 20;
-  const total = Math.max(1, totalDuration());
-
-  return Math.max(
-    0,
-    Math.min(total, (x - left) / (right - left) * total)
-  );
-}
-
-graph.addEventListener("pointerdown", e => {
-  const time = graphTimeFromX(e.clientX);
-  let elapsed = 0;
-
-  graphDragIndex = -1;
-
-  for (let i = 0; i < cues.length; i++) {
-    elapsed += Number(cues[i].duration) || 1;
-
-    if (Math.abs(time - elapsed) < totalDuration() * 0.025) {
-      graphDragIndex = i;
-      break;
-    }
-  }
-
-  if (graphDragIndex !== -1) {
-    graph.setPointerCapture(e.pointerId);
-    return;
-  }
-
-  elapsed = 0;
-  for (let i = 0; i < cues.length; i++) {
-    elapsed += Number(cues[i].duration) || 1;
-    if (time <= elapsed) {
-      selectedCue = i;
-      renderCues();
-      break;
-    }
-  }
-});
-
-graph.addEventListener("pointermove", e => {
-  if (graphDragIndex === -1) return;
-
-  const desiredTime = graphTimeFromX(e.clientX);
-  let previousTime = 0;
-
-  for (let i = 0; i < graphDragIndex; i++) {
-    previousTime += Number(cues[i].duration) || 1;
-  }
-
-  cues[graphDragIndex].duration = Math.max(
-    0.2,
-    Math.round((desiredTime - previousTime) * 10) / 10
-  );
-
-  renderCues();
-});
-
-graph.addEventListener("pointerup", () => {
-  graphDragIndex = -1;
-});
-
-graph.addEventListener("pointercancel", () => {
-  graphDragIndex = -1;
-});
-
 
   let elapsed = 0;
-
   cues.forEach((cue, index) => {
     const duration = Math.max(0.2, Number(cue.duration) || 1);
     const x1 = left + (elapsed / total) * (right - left);
     const x2 = left + ((elapsed + duration) / total) * (right - left);
 
-    // Colour transition preview.
-    if (cue.effect === "crossfade" && index > 0) {
+    if (cue.effect === 'crossfade' && index > 0) {
       const gradient = ctx.createLinearGradient(x1, 0, x2, 0);
-      gradient.addColorStop(0, cues[index - 1].color);
-      gradient.addColorStop(1, cue.color);
+      gradient.addColorStop(0, cues[index - 1].color || '#000000');
+      gradient.addColorStop(1, cue.color || '#FFFFFF');
       ctx.fillStyle = gradient;
     } else {
-      ctx.fillStyle = cue.color;
+      ctx.fillStyle = cue.color || '#FFFFFF';
     }
 
     ctx.fillRect(x1, top, Math.max(2, x2 - x1), bottom - top);
-
-    ctx.strokeStyle = index === selectedCue ? "#FFFFFF" : "#667799";
+    ctx.strokeStyle = index === selectedCue ? '#FFFFFF' : '#667799';
     ctx.lineWidth = index === selectedCue ? 3 : 1;
     ctx.strokeRect(x1, top, Math.max(2, x2 - x1), bottom - top);
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "12px Arial";
-    ctx.fillText(
-      cue.label || "Cue " + (index + 1),
-      x1 + 5,
-      top + 18,
-      Math.max(20, x2 - x1 - 8)
-    );
-
-    // Boundary marker.
-    ctx.fillStyle = "#FFFFFF";
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '12px Arial';
+    ctx.fillText(cue.label || ('Cue ' + (index + 1)), x1 + 5, top + 18, Math.max(20, x2 - x1 - 8));
     ctx.fillRect(x2 - 2, top - 5, 4, bottom - top + 10);
-
     elapsed += duration;
   });
 }
 
- cues.forEach(c=>{
-  const b=document.createElement('div');
-  b.className='block';
-  b.style.flex=(Number(c.duration)||1)+' 1 0';
-  b.style.background=c.color;
-  b.textContent=c.label;
-  b.title=c.label+' • '+c.duration+'s';
-  track.appendChild(b);
- });
+// Drag a graph boundary to change the duration of that cue.
+const graph = $('colourGraph');
+let graphDragIndex = -1;
+let graphDragTotal = 1;
+let graphDragStartX = 0;
+let graphDragStartDuration = 0;
+
+function graphTimeFromX(clientX) {
+  const rect = graph.getBoundingClientRect();
+  if (!rect.width) return 0;
+  const x = (clientX - rect.left) * graph.width / rect.width;
+  const left = 48;
+  const right = graph.width - 20;
+  return Math.max(0, Math.min(graphDragTotal, (x - left) / (right - left) * graphDragTotal));
 }
 
-function fillEditor(){
- const c=cues[selectedCue];
- if(!c)return;
- $('cueLabel').value=c.label;
- $('cueColor').value=c.color;
- $('cueDuration').value=c.duration;
- $('cueDimmer').value=c.dimmer;
- $('cueDimmerLabel').textContent=c.dimmer+'%';
- $('cueEffect').value=c.effect;
- $('cuePan').value=c.pan;
- $('cueTilt').value=c.tilt;
+graph.addEventListener('pointerdown', event => {
+  if (!cues.length) return;
+
+  graphDragTotal = Math.max(1, totalDuration());
+  const time = graphTimeFromX(event.clientX);
+  let elapsed = 0;
+  graphDragIndex = -1;
+
+  for (let i = 0; i < cues.length; i++) {
+    const duration = Math.max(0.2, Number(cues[i].duration) || 1);
+    elapsed += duration;
+    const pixelDistance = Math.abs(time - elapsed) * (graph.width - 68) / graphDragTotal;
+
+    if (pixelDistance <= 12) {
+      graphDragIndex = i;
+      graphDragStartX = event.clientX;
+      graphDragStartDuration = duration;
+      graph.setPointerCapture(event.pointerId);
+      return;
+    }
+  }
+
+  elapsed = 0;
+  for (let i = 0; i < cues.length; i++) {
+    elapsed += Math.max(0.2, Number(cues[i].duration) || 1);
+    if (time <= elapsed) {
+      selectedCue = i;
+      renderCues();
+      return;
+    }
+  }
+});
+
+graph.addEventListener('pointermove', event => {
+  if (graphDragIndex < 0) return;
+  const rect = graph.getBoundingClientRect();
+  if (!rect.width) return;
+
+  const deltaSeconds = (event.clientX - graphDragStartX) * graph.width / rect.width * graphDragTotal / (graph.width - 68);
+  const newDuration = Math.max(0.2, Math.min(3600, graphDragStartDuration + deltaSeconds));
+  cues[graphDragIndex].duration = Math.round(newDuration * 10) / 10;
+
+  renderCues();
+});
+
+function endGraphDrag() {
+  graphDragIndex = -1;
+  renderCues();
 }
 
-function updateSelected(){
- const c=cues[selectedCue];
- if(!c)return;
+graph.addEventListener('pointerup', endGraphDrag);
+graph.addEventListener('pointercancel', endGraphDrag);
 
- c.label=$('cueLabel').value||'Scene';
- c.color=$('cueColor').value;
- c.duration=Math.max(.2,Math.min(3600,Number($('cueDuration').value)||1));
- c.dimmer=Number($('cueDimmer').value);
- c.effect=$('cueEffect').value;
- c.pan=Math.max(-180,Math.min(180,Number($('cuePan').value)||0));
- c.tilt=Math.max(-90,Math.min(90,Number($('cueTilt').value)||0));
+function fillEditor() {
+  const c = cues[selectedCue];
+  if (!c) return;
 
- $('cueDimmerLabel').textContent=c.dimmer+'%';
- renderCues();
+  $('cueLabel').value = c.label || '';
+  $('cueColor').value = /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : '#FFFFFF';
+  $('cueDuration').value = Math.max(0.2, Number(c.duration) || 1);
+  c.dimmer = Math.max(0, Math.min(100, Number(c.dimmer ?? 100)));
+  $('cueDimmer').value = c.dimmer;
+  $('cueDimmerLabel').textContent = c.dimmer + '%';
+  $('cueEffect').value = c.effect || 'solid';
+  $('cuePan').value = Number(c.pan) || 0;
+  $('cueTilt').value = Number(c.tilt) || 0;
 }
 
-['cueLabel','cueColor','cueDuration','cueDimmer','cueEffect','cuePan','cueTilt']
- .forEach(id=>$(id).addEventListener('input',updateSelected));
+function updateSelected() {
+  const c = cues[selectedCue];
+  if (!c) return;
+
+  c.label = $('cueLabel').value || 'Scene';
+  c.color = $('cueColor').value || '#FFFFFF';
+  c.duration = Math.max(0.2, Math.min(3600, Number($('cueDuration').value) || 1));
+  c.dimmer = Math.max(0, Math.min(100, Number($('cueDimmer').value)));
+  c.effect = $('cueEffect').value || 'solid';
+  c.pan = Math.max(-180, Math.min(180, Number($('cuePan').value) || 0));
+  c.tilt = Math.max(-90, Math.min(90, Number($('cueTilt').value) || 0));
+
+  $('cueDimmerLabel').textContent = c.dimmer + '%';
+  renderCues();
+}
+
+['cueLabel', 'cueColor', 'cueDuration', 'cueDimmer', 'cueEffect', 'cuePan', 'cueTilt']
+  .forEach(id => $(id).addEventListener('input', updateSelected));
 
 function removeCue(){
  if(!cues.length)return;
