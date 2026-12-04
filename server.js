@@ -176,7 +176,8 @@ wss.on('connection', ws => {
           'strobe',
           'gradient',
           'stripes',
-          'sweep'
+          'sweep',
+          'crossfade'
         ].includes(c.effect) ? c.effect : 'solid',
         pan: Math.max(
           -180,
